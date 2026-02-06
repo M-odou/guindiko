@@ -8,9 +8,15 @@ export const analyzeProfile = async (
   scores: AcademicScores,
   answers: QuizAnswer[]
 ): Promise<OrientationResults> => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
+  // Récupération sécurisée de la clé
+  const apiKey = (typeof process !== 'undefined' && process.env.API_KEY) ? process.env.API_KEY : '';
 
-  // Map answers to question text for context
+  if (!apiKey) {
+    throw new Error("La clé API Gemini est manquante. Veuillez configurer la variable d'environnement API_KEY dans Vercel.");
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+
   const detailedAnswers = answers.map(a => {
     const q = QUIZ_QUESTIONS.find(qq => qq.id === a.questionId);
     const opt = q?.options.find(o => o.value === a.value);
@@ -46,19 +52,11 @@ export const analyzeProfile = async (
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            mainTrack: { type: Type.STRING, description: "La filière principale recommandée (ex: Générale, Technologique, Professionnelle spécifique)" },
-            secondaryTrack: { type: Type.STRING, description: "Une alternative ou spécialité intéressante" },
-            careerSuggestions: { 
-              type: Type.ARRAY, 
-              items: { type: Type.STRING },
-              description: "3 métiers adaptés à son profil" 
-            },
-            strengths: { 
-              type: Type.ARRAY, 
-              items: { type: Type.STRING },
-              description: "3 ou 4 forces identifiées chez l'élève" 
-            },
-            personalizedAdvice: { type: Type.STRING, description: "Un court paragraphe d'encouragement et de conseil" }
+            mainTrack: { type: Type.STRING, description: "La filière principale recommandée" },
+            secondaryTrack: { type: Type.STRING, description: "Une alternative" },
+            careerSuggestions: { type: Type.ARRAY, items: { type: Type.STRING } },
+            strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+            personalizedAdvice: { type: Type.STRING }
           },
           required: ["mainTrack", "secondaryTrack", "careerSuggestions", "strengths", "personalizedAdvice"]
         }
@@ -67,8 +65,8 @@ export const analyzeProfile = async (
 
     const resultText = response.text || "{}";
     return JSON.parse(resultText) as OrientationResults;
-  } catch (error) {
+  } catch (error: any) {
     console.error("Gemini Analysis Error:", error);
-    throw new Error("Désolé, une erreur est survenue lors de l'analyse de ton profil.");
+    throw new Error(error.message || "Erreur d'analyse. Vérifiez votre connexion et vos clés API.");
   }
 };
