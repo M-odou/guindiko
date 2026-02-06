@@ -8,11 +8,11 @@ export const analyzeProfile = async (
   scores: AcademicScores,
   answers: QuizAnswer[]
 ): Promise<OrientationResults> => {
-  // Récupération sécurisée de la clé
-  const apiKey = (typeof process !== 'undefined' && process.env.API_KEY) ? process.env.API_KEY : '';
+  // Récupération de la clé API (Vercel injecte process.env.API_KEY)
+  const apiKey = process.env.API_KEY || (window as any).process?.env?.API_KEY;
 
-  if (!apiKey) {
-    throw new Error("La clé API Gemini est manquante. Veuillez configurer la variable d'environnement API_KEY dans Vercel.");
+  if (!apiKey || apiKey === 'undefined') {
+    throw new Error("Configuration incomplète : La variable API_KEY est manquante dans votre projet Vercel (Settings > Environment Variables).");
   }
 
   const ai = new GoogleGenAI({ apiKey });
@@ -40,7 +40,7 @@ export const analyzeProfile = async (
     RÉPONSES AU QUESTIONNAIRE D'INTÉRÊTS :
     ${detailedAnswers}
     
-    Génère une recommandation d'orientation personnalisée.
+    Génère une recommandation d'orientation personnalisée au format JSON.
   `;
 
   try {
@@ -67,6 +67,9 @@ export const analyzeProfile = async (
     return JSON.parse(resultText) as OrientationResults;
   } catch (error: any) {
     console.error("Gemini Analysis Error:", error);
-    throw new Error(error.message || "Erreur d'analyse. Vérifiez votre connexion et vos clés API.");
+    if (error.message?.includes('403') || error.message?.includes('API_KEY_INVALID')) {
+      throw new Error("Votre clé API Gemini semble invalide. Vérifiez-la dans les paramètres Vercel.");
+    }
+    throw new Error("L'IA n'a pas pu répondre. Vérifiez votre connexion et votre quota d'API.");
   }
 };
